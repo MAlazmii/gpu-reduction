@@ -4,7 +4,10 @@ On an NVIDIA A100, the median time to sum 1,048,577 values was 0.025 ms
 once the array was on the GPU and 0.846 ms with transfers included. Each
 median comes from five repetitions in the same recorded experiment.
 
-<img src="docs/images/a100-readme.png" alt="A100 dot plot on a logarithmic time axis. Median times for 1,048,577 values were 0.025 ms for resident data, 0.846 ms with transfers, and 4.161 ms on one CPU thread." width="600">
+<picture>
+  <source media="(max-width: 767px)" srcset="docs/images/a100-transfer-cost-mobile.png">
+  <img src="docs/images/a100-transfer-cost.png" alt="A100 dot plot on a logarithmic time axis. Median times for 1,048,577 values were 0.025 ms for resident data, 0.846 ms with transfers, and 4.161 ms on one CPU thread.">
+</picture>
 
 Small dots show individual repetitions, large markers show medians, and
 horizontal lines show the observed ranges.
@@ -43,10 +46,9 @@ python3 scripts/render_readme_figures.py figures-readme
 python3 scripts/plot_results.py figures-all-sizes
 ```
 
-The first renderer writes [`a100-readme.png`](docs/images/a100-readme.png) and
-the two earlier layouts. The second writes the three-size PNG and SVG. Each
-checks the recorded summaries against the five samples and requires a new output
-directory. Rendering the figures requires no GPU.
+The first renderer writes the desktop and mobile lead PNGs. The second writes
+the three-size PNG and SVG. Each checks the recorded summaries against the five
+samples and requires a new output directory. Rendering the figures requires no GPU.
 
 ## Run the CPU reference
 
