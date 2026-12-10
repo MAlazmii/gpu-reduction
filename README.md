@@ -4,7 +4,10 @@ On an NVIDIA A100, the median time to sum 1,048,577 values was 0.025 ms
 once the array was on the GPU and 0.846 ms with transfers included. Each
 median comes from five repetitions in the same recorded experiment.
 
-![A100 dot plot on a logarithmic time axis. Median times for 1,048,577 values were 0.025 ms for resident data, 0.846 ms with transfers, and 4.161 ms on one CPU thread.](docs/images/a100-transfer-cost.png)
+<picture>
+  <source media="(max-width: 767px)" srcset="docs/images/a100-transfer-cost-mobile.png">
+  <img src="docs/images/a100-transfer-cost.png" alt="A100 dot plot on a logarithmic time axis. Median times for 1,048,577 values were 0.025 ms for resident data, 0.846 ms with transfers, and 4.161 ms on one CPU thread.">
+</picture>
 
 Small dots show individual repetitions, large markers show medians, and
 horizontal lines show the observed ranges.
