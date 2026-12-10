@@ -133,9 +133,54 @@ def draw_mobile(record, output):
     plt.close(figure)
 
 
+def draw_readme(record, output):
+    count = 1_048_577
+    paper, ink, muted = "#f8fafc", "#182f43", "#465b70"
+    series = (
+        ("GPU resident", "cuda", "resident_seconds", "#005e7c", "o"),
+        ("GPU + transfers", "cuda", "transfer_seconds", "#99421f", "s"),
+        ("One CPU thread", "cpu", "cpu_seconds", "#3e5368", "D"),
+    )
+    figure = plt.figure(figsize=(9, 6.75), dpi=100, facecolor=paper)
+    figure.text(.075, .900, "A100 reduction timings", fontsize=33, color=ink, weight="bold")
+    figure.text(.077, .823, f"{count:,} values · Five repeats per path", fontsize=21, color=muted)
+
+    axes = figure.add_axes([.081, .164, .840, .579], facecolor=paper)
+    axes.set_xscale("log")
+    axes.set_xlim(.009, 7)
+    axes.set_ylim(-.13, 2.86)
+    axes.set_xticks([.01, .1, 1, 5], ["0.01", "0.1", "1", "5"], fontsize=21, color=muted)
+    axes.set_yticks([])
+    axes.minorticks_off()
+    axes.tick_params(axis="x", length=0, pad=9)
+    axes.grid(axis="x", color="#d4dfe7", linewidth=1.2)
+    axes.set_axisbelow(True)
+    for spine in axes.spines.values():
+        spine.set_visible(False)
+
+    for row, (label, backend, field, color, marker) in zip((2, 1, 0), series):
+        samples = gpu_samples(record, backend, field, count)
+        value = median(samples)
+        transform = axes.get_yaxis_transform()
+        axes.text(0, row + .59, label, transform=transform, color=ink, fontsize=23, va="center")
+        axes.text(1, row + .59, f"{value:.3f} ms", transform=transform,
+                  color=color, fontsize=25, weight="bold", va="center", ha="right")
+        axes.hlines(row + .06, .009, 7, color="#dbe4ec", linewidth=1)
+        axes.hlines(row + .06, min(samples), max(samples), color=color, linewidth=2)
+        axes.scatter(samples, row + np.linspace(.13, .34, len(samples)),
+                     color=color, s=37, alpha=.80, linewidths=0, zorder=3)
+        axes.scatter(value, row + .06, color=color, marker=marker, s=132,
+                     edgecolors=paper, linewidths=1, zorder=4)
+
+    figure.text(.50, .049, "Elapsed time (ms, log scale) · Bold values are medians",
+                ha="center", color=muted, fontsize=19)
+    figure.savefig(output, facecolor=paper, metadata={"Software": None})
+    plt.close(figure)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output_directory", type=Path, help="New directory for both PNGs")
+    parser.add_argument("output_directory", type=Path, help="New directory for the three PNGs")
     args = parser.parse_args()
     data = load_record()
     try:
@@ -145,6 +190,7 @@ def main():
     with plt.style.context("default"):
         draw_wide(data, args.output_directory / "a100-transfer-cost.png")
         draw_mobile(data, args.output_directory / "a100-transfer-cost-mobile.png")
+        draw_readme(data, args.output_directory / "a100-readme.png")
 
 
 if __name__ == "__main__":
