@@ -16,10 +16,11 @@ checks GCC and Clang; inspect the run for the commit you intend to use.
 
 ## Recorded A100 results
 
-![Measured CPU, GPU-resident and GPU-with-transfers timings on an A100, with raw repetitions and min–max ranges](docs/images/a100-timings.png)
+![A100 elapsed-time panels for three input sizes showing CPU, resident GPU and transfer-inclusive GPU timings on a shared logarithmic scale](docs/images/a100-timings.png)
 
-Five repetitions per size from the recorded run. The logarithmic axis shows elapsed
-milliseconds; smaller is faster. For 1,048,577 values, the medians were 4.161 ms for
+Each panel uses the same elapsed-time scale. Small dots show the five individual
+repetitions, large markers the medians, and horizontal lines the observed ranges.
+For 1,048,577 values, the medians were 4.161 ms for
 the single-thread CPU reference, 0.025 ms for resident GPU work and 0.846 ms with
 transfers. These measurements do not establish peak performance or general speedup;
 the host CPU model and clock/contention controls were not captured.

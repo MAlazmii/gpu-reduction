@@ -2,14 +2,15 @@
 """Plot recorded A100 measurements. Requires matplotlib; never overwrites outputs.
 Usage: python3 scripts/plot_results.py NEW_DIRECTORY
 """
+from io import StringIO
 import json
+import math
 from pathlib import Path
 import statistics
 import sys
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FuncFormatter
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,7 +31,7 @@ def main():
         for n in sizes:
             run = next(r for r in record['measurements'] if r['raw']['backend'] == backend and r['raw']['n'] == n)
             samples = [s[field] for s in run['raw']['samples']]
-            if len(samples) != 5 or any(v <= 0 for v in samples):
+            if len(samples) != 5 or any(not math.isfinite(v) or v <= 0 for v in samples):
                 raise ValueError('Expected five strictly positive measured samples')
             actual = (min(samples), statistics.median(samples), max(samples))
             saved = run['summary'][field]
@@ -44,50 +45,57 @@ def main():
         values[field] = rows
 
     plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 12,
-                         'svg.hashsalt': 'gpu-reduction-a100-v2'})
-    bg, ink, muted = '#ffffff', '#202a32', '#4d5c69'
-    fig = plt.figure(figsize=(12, 7.2), facecolor=bg)
-    fig.text(.065, .93, 'GPU reduction on an NVIDIA A100', color=ink, fontsize=26, weight='bold')
-    fig.text(.065, .878, 'Elapsed time with and without host–device transfers', color=muted, fontsize=18)
-    fig.text(.065, .821, 'A100 40 GB  ·  6 November 2026', color='#126498', fontsize=12)
-    ax = fig.add_axes([.09, .235, .54, .5], facecolor='#f2f6fa')
-    for j, (_, field, label, color) in enumerate(series):
-        rows = values[field]
-        xs = [i + (j - 1) * .15 for i in range(len(sizes))]
-        medians = [statistics.median(r) for r in rows]
-        lower = [m - min(r) for m, r in zip(medians, rows)]
-        upper = [max(r) - m for m, r in zip(medians, rows)]
-        ax.errorbar(xs, medians, yerr=[lower, upper], fmt=('o', 's', '^')[j], markersize=7,
-                    capsize=5, linewidth=1.7, color=color, label=label, zorder=3)
-        for x, row in zip(xs, rows):
-            ax.scatter([x + (k - 2) * .012 for k in range(len(row))], row,
-                       s=13, color=color, alpha=.45, zorder=2)
-    ax.set_yscale('log')
-    ax.set_ylim(.008, 8)
-    ax.set_xlim(-.4, 2.4)
-    ax.set_xticks(range(len(sizes)), [f'{n:,}' for n in sizes])
-    ax.set_xlabel('Array length', color=muted, labelpad=12)
-    ax.set_ylabel('Elapsed time · ms · log scale', color=muted, labelpad=12)
-    ax.set_yticks([.01, .1, 1, 5])
-    ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f'{value:g}'))
-    ax.tick_params(colors=muted, which='both')
-    for side in ax.spines.values(): side.set_color('#bcc9d3')
-    ax.grid(axis='y', which='major', color='#c6d1db', alpha=.85)
-    ax.legend(loc='upper left', frameon=False, labelcolor=ink, fontsize=10)
+                         'svg.hashsalt': 'gpu-reduction-a100-v3'})
+    bg, ink, muted = '#ffffff', '#20272d', '#495660'
+    fig, axes = plt.subplots(1, len(sizes), squeeze=False, sharex=True, sharey=True,
+                             figsize=(12, 5.2), facecolor=bg)
+    fig.subplots_adjust(left=.173, right=.969, top=.711, bottom=.273, wspace=.15)
+    fig.text(.041, .919, 'Reduction time by array length', color=ink, fontsize=27, weight='bold')
+    fig.text(.041, .848, 'NVIDIA A100 40 GB  /  6 November 2026  /  five repetitions per size',
+             color=muted, fontsize=11, fontfamily='DejaVu Sans Mono')
 
-    fig.text(.70, .71, f'{sizes[-1]:,} values', color=ink, fontsize=17, weight='bold')
-    fig.text(.70, .667, 'Median of five repetitions', color=muted, fontsize=11)
-    for y, (_, field, label, color) in zip([.57, .445, .32], series):
-        median = statistics.median(values[field][-1])
-        fig.text(.70, y, f'{median:.3f} ms', color=color, fontsize=25, weight='bold')
-        fig.text(.70, y - .038, label, color=muted, fontsize=12)
+    elapsed = [value for rows in values.values() for samples in rows for value in samples]
+    lo = min(.008, min(elapsed) * .8)
+    hi = max(8, max(elapsed) * 1.2)
+    for i, (ax, size) in enumerate(zip(axes[0], sizes)):
+        ax.set_xscale('log')
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(-.56, 2.56)
+        ax.set_yticks([2, 1, 0], [label for _, _, label, _ in series])
+        ax.set_xticks([.01, .1, 1, 5], ['0.01', '0.1', '1', '5'])
+        ax.tick_params(axis='both', which='both', colors=muted, length=0, pad=7)
+        ax.tick_params(axis='y', labelleft=i == 0)
+        ax.minorticks_off()
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+        ax.grid(axis='x', color='#d9e0e5', linewidth=.8)
+        ax.set_axisbelow(True)
+        ax.set_title(f'{size:,} values', loc='left', fontsize=15, pad=12, color=ink)
 
-    fig.text(.065, .133, 'Large markers: median   ·   Whiskers: min–max   ·   Small dots: raw repetitions', color=ink, fontsize=10)
-    fig.text(.065, .094, 'Float32 inputs / float64 sums. Setup and allocation excluded; transfers use pageable host memory.', color=muted, fontsize=9)
-    fig.text(.065, .064, 'One recorded run; CPU model and clock/contention controls not captured. No general speedup claim.', color=muted, fontsize=9)
-    fig.text(.065, .034, 'Source: results/a100-validation.json   ·   implementation 71a3fe7', color=muted, fontsize=9)
+        for j, (_, field, _, color) in enumerate(series):
+            y = 2 - j
+            samples = values[field][i]
+            median = statistics.median(samples)
+            ax.axhline(y, linewidth=.8, color='#e9edf0', zorder=0)
+            ax.hlines(y, min(samples), max(samples), linewidth=2.2, color=color, zorder=2)
+            # Offset repeats vertically so even equal values remain visible.
+            ax.scatter(samples, [y + .17 + k * .053 for k in range(len(samples))],
+                       s=19, color=color, alpha=.7, linewidths=0, zorder=3)
+            ax.scatter(median, y, marker=('o', 's', '^')[j], s=67,
+                       color=color, edgecolors=bg, linewidths=.85, zorder=4)
+
+    fig.supxlabel('Elapsed time (ms, log scale)', x=.57, y=.174, color=ink, fontsize=12)
+    fig.text(.041, .111, 'Small dots: individual repetitions   /   Large markers: median   /   Line: min–max',
+             color=ink, fontsize=10)
+    fig.text(.041, .067, 'Float32 inputs, float64 sums. Setup and allocation excluded. Transfers use pageable host memory.',
+             color=muted, fontsize=9.5)
+    fig.text(.041, .028, 'Source: results/a100-validation.json / 71a3fe7. CPU model, clocks and contention were unrecorded.',
+             color=muted, fontsize=9.5)
     fig.savefig(output / 'a100-timings.png', dpi=170, facecolor=bg)
-    fig.savefig(output / 'a100-timings.svg', facecolor=bg, metadata={'Date': None})
+    svg = StringIO()
+    fig.savefig(svg, format='svg', facecolor=bg, metadata={'Date': None})
+    with (output / 'a100-timings.svg').open('x', encoding='utf-8') as file:
+        file.write('\n'.join(line.rstrip() for line in svg.getvalue().splitlines()) + '\n')
     plt.close(fig)
     print(output / 'a100-timings.png')
 
