@@ -17,10 +17,10 @@ measure those costs separately. Both sum float32 arrays into a float64
 accumulator and check the answer against an analytical reference.
 
 The [6 November 2026 A100 run](docs/validation.md) passed the CUDA tests,
-all four Compute Sanitizer tools and benchmark reproduction. The
-[Linux CPU checks](https://github.com/MAlazmii/gpu-reduction/actions/runs/48550255783)
-passed with GCC and Clang. The [A100 measurement record](results/a100-validation.json)
-contains the raw timings and tested source fingerprints.
+all four Compute Sanitizer tools and benchmark reproduction. See the
+[A100 measurement record](results/a100-validation.json) for raw timings and tested
+source fingerprints. The [Linux CPU checks on `main`](https://github.com/MAlazmii/gpu-reduction/actions/workflows/cpu-validation.yml?query=branch%3Amain)
+cover GCC and Clang. [Stable release v0.1.1](https://github.com/MAlazmii/gpu-reduction/releases/tag/v0.1.1).
 
 ## Recorded A100 results
 
@@ -35,12 +35,20 @@ applies to this experiment.
 
 </details>
 
-Both figures use the [raw measurements](results/a100-validation.json).
-To reproduce the three-size figure, install the optional plotting dependencies with
-`python3 -m pip install -r requirements-plot.txt` (Python 3.11+) and run
-`python3 scripts/plot_results.py NEW_DIRECTORY`. The script checks the stored
-summaries against all five samples and writes PNG and SVG files without overwriting
-an existing directory. Plotting is optional; building and testing need no Matplotlib.
+### Reproduce the figures
+
+From the repository root, install the optional plotting dependencies on Python
+3.11 or later. Both renderers read the [saved A100 measurements](results/a100-validation.json).
+
+```sh
+python3 -m pip install -r requirements-plot.txt
+python3 scripts/render_readme_figures.py figures-readme
+python3 scripts/plot_results.py figures-all-sizes
+```
+
+The first renderer writes the desktop and mobile lead PNGs. The second writes
+the three-size PNG and SVG. Each checks the recorded summaries against the five
+samples and requires a new output directory. Rendering the figures requires no GPU.
 
 ## Run the CPU reference
 
@@ -61,24 +69,29 @@ samples with `"sum":100032768`. Timings vary; tiny cases may measure zero clock 
 ## Build and validate on NVIDIA hardware
 
 Requires a compatible NVIDIA GPU/driver and CUDA Toolkit with `nvcc` and
-`compute-sanitizer`. The default build target is `sm_70`, tested with CUDA 12.0. CUDA 13.0 no longer
-lists that target; `sm_80` was compiled successfully with it. Select an architecture
-supported by both the device and installed compiler. See the tested commands in
-[validation](docs/validation.md).
+`compute-sanitizer`. For the verified CUDA 13/A100 configuration, target the
+A100's compute capability 8.0 explicitly. See [validation](docs/validation.md)
+for the recorded compiler and driver versions.
 
 ```sh
-make clean
-make CXX=g++ cuda CUDA_ARCH=sm_70
 make CXX=g++ test
-make test-cuda CUDA_ARCH=sm_70
-make gpu-sanitize CUDA_ARCH=sm_70
+make CUDA_ARCH=sm_80 test-cuda gpu-sanitize
 python3 scripts/benchmark.py results/local-gpu-example --backend both --repeats 5
 ```
 
-These commands **fail** if the CUDA compiler, device or sanitizer is unavailable;
-there is no automatic CPU fallback. Change `CUDA_ARCH` for the actual device and
-clean-rebuild after changing any compiler/flags/architecture. Automatic GPU cluster
-submission and privileged self-hosted GitHub runners are intentionally absent.
+For older Volta GPUs, the CUDA 12.0 compilation check used `CUDA_ARCH=sm_70`.
+CUDA 13 removed offline compilation for Volta. Choose a target supported by
+your device and toolkit.
+
+`CXX` controls the CPU build. When CUDA requires a particular compatible host
+compiler, pass `-ccbin` through `NVCCFLAGS`. For example, with GNU C++ 13 installed:
+
+```sh
+make CUDA_ARCH=sm_80 NVCCFLAGS='-O3 -std=c++17 -lineinfo -ccbin=g++-13' test-cuda gpu-sanitize
+```
+
+Use `NVCC=/path/to/nvcc` to select a toolkit installation. The CUDA tests and
+sanitizer require a working CUDA device and report failures if one is missing.
 
 ## Input and result contract
 
