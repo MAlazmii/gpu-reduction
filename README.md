@@ -4,6 +4,11 @@ On an NVIDIA A100, the median time to sum 1,048,577 values was 0.025 ms
 once the array was on the GPU and 0.846 ms with transfers included. Each
 median comes from five repetitions in the same recorded experiment.
 
+![A100 dot plot on a logarithmic time axis. Median times for 1,048,577 values were 0.025 ms for resident data, 0.846 ms with transfers, and 4.161 ms on one CPU thread.](docs/images/a100-transfer-cost.png)
+
+Small dots show individual repetitions, large markers show medians, and
+horizontal lines show the observed ranges.
+
 I wrote a single-threaded C++17 reference and a CUDA implementation to
 measure those costs separately. Both sum float32 arrays into a float64
 accumulator and check the answer against an analytical reference.
@@ -16,16 +21,19 @@ contains the raw timings and tested source fingerprints.
 
 ## Recorded A100 results
 
+<details>
+<summary>Compare timings across all three input sizes</summary>
+
 ![A100 elapsed-time panels for three input sizes showing CPU, resident GPU and transfer-inclusive GPU timings on a shared logarithmic scale](docs/images/a100-timings.png)
 
-Each panel uses the same elapsed-time scale. Small dots show the five individual
-repetitions, large markers the medians, and horizontal lines the observed ranges.
-The single-thread CPU reference took a median of 4.161 ms for 1,048,577
-values. The host CPU model, clock controls and contention conditions were
-not recorded, so the comparison applies to this experiment.
+Each panel uses the same elapsed-time scale as the others. The host CPU model,
+clock controls and contention conditions remain unknown, so the comparison
+applies to this experiment.
 
-The figure is generated directly from [raw measurements](results/a100-validation.json).
-To reproduce it, install the optional plotting dependencies with
+</details>
+
+Both figures use the [raw measurements](results/a100-validation.json).
+To reproduce the three-size figure, install the optional plotting dependencies with
 `python3 -m pip install -r requirements-plot.txt` (Python 3.11+) and run
 `python3 scripts/plot_results.py NEW_DIRECTORY`. The script checks the stored
 summaries against all five samples and writes PNG and SVG files without overwriting
