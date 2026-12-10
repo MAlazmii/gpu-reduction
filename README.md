@@ -1,18 +1,18 @@
 # GPU Reduction
 
-**When does moving data cost more than computing on it?**
+On an NVIDIA A100, the median time to sum 1,048,577 values was 0.025 ms
+once the array was on the GPU and 0.846 ms with transfers included. Each
+median comes from five repetitions in the same recorded experiment.
 
-An independent C++17/CUDA reduction study: sum float32 arrays using float64
-accumulation, verify every result, and measure GPU-resident work separately from
-host-to-device transfer plus execution. A single-thread CPU implementation provides
-a runnable reference and a clearly bounded comparison.
+I wrote a single-threaded C++17 reference and a CUDA implementation to
+measure those costs separately. Both sum float32 arrays into a float64
+accumulator and check the answer against an analytical reference.
 
-**Validation status:** CPU checks passed on Mac and Linux. On an EIDF NVIDIA A100
-40 GB, the CUDA correctness suite, all four Compute Sanitizer tools and repeated
-CPU/GPU benchmark reproduction passed. See [validation](docs/validation.md) and
-[recorded measurements](results/a100-validation.json) for the exact tested source
-and limitations. The separate [Linux CPU workflow](https://github.com/MAlazmii/gpu-reduction/actions/workflows/cpu-validation.yml)
-checks GCC and Clang; inspect the run for the commit you intend to use.
+The [6 November 2026 A100 run](docs/validation.md) passed the CUDA tests,
+all four Compute Sanitizer tools and benchmark reproduction. The
+[Linux CPU checks](https://github.com/MAlazmii/gpu-reduction/actions/runs/48550255783)
+passed with GCC and Clang. The [A100 measurement record](results/a100-validation.json)
+contains the raw timings and tested source fingerprints.
 
 ## Recorded A100 results
 
@@ -20,10 +20,9 @@ checks GCC and Clang; inspect the run for the commit you intend to use.
 
 Each panel uses the same elapsed-time scale. Small dots show the five individual
 repetitions, large markers the medians, and horizontal lines the observed ranges.
-For 1,048,577 values, the medians were 4.161 ms for
-the single-thread CPU reference, 0.025 ms for resident GPU work and 0.846 ms with
-transfers. These measurements do not establish peak performance or general speedup;
-the host CPU model and clock/contention controls were not captured.
+The single-thread CPU reference took a median of 4.161 ms for 1,048,577
+values. The host CPU model, clock controls and contention conditions were
+not recorded, so the comparison applies to this experiment.
 
 The figure is generated directly from [raw measurements](results/a100-validation.json).
 To reproduce it, install the optional plotting dependencies with
@@ -111,9 +110,10 @@ throughput varies by GPU. The recorded A100 measurements are a bounded first run
 bandwidth or a general speedup; bottleneck attribution still needs profiling. See [measurement protocol](docs/benchmarking.md).
 
 Benchmark folders must be new. They preserve raw stdout/stderr, validation logs,
-compiler commands, source/binary hashes and min/median/max timings. A failed or
-interrupted run never becomes a successful report. The CPU GitHub workflow, once
-run, proves only its named CPU checks.
+compiler commands, source/binary hashes and min/median/max timings. The
+report shows whether a run finished, failed or was interrupted. The GitHub
+workflow exercises the CPU path. The GPU evidence comes from the recorded
+A100 experiment above.
 
 ## Provenance and license
 
